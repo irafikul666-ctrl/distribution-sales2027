@@ -95,7 +95,6 @@
     .diag-item.ok { border-left-color: var(--success); background: #ecfdf5; }
     .pwa-hint { font-size: 0.84rem; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 12px; border-radius: 8px; margin-top: 10px; }
 
-    /* Added: multi-bill subline & tap-to-open party filter dropdown */
     .sub-bills { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
     .party-picker-wrap { position: relative; }
     .party-picker-btn {
@@ -118,7 +117,6 @@
     .party-option:hover { background: #eff6ff; }
     .party-option-phone { color: var(--muted); font-size: 0.8rem; }
 
-    /* Added: partial due collection box */
     .due-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .part-pay-box { display: inline-flex; align-items: center; gap: 4px; }
     .part-pay-box input { width: 82px; padding: 4px 6px; font-size: 0.78rem; }
@@ -238,7 +236,6 @@
             </div>
             <div id="partyDropdownList"></div>
           </div>
-          <!-- Original system kept hidden as requested -->
           <select id="retSelect" onchange="onRetSelect()" style="display:none;"></select>
         </div>
         <div>
@@ -587,7 +584,14 @@ const KEYS = {
   products: 'dist_app_products_v6', orders: 'dist_app_orders_v6', waQueue: 'dist_app_wa_queue_v6',
   cloudCfg: 'dist_app_cloud_cfg_v6', aiCfg: 'dist_app_ai_cfg_v6', snapshot: 'dist_app_snapshot_v6'
 };
-const today = new Date().toISOString().slice(0, 10);
+
+function getLocalDateStr(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+const today = getLocalDateStr();
 document.getElementById('todayLabel').textContent = 'Date: ' + today;
 
 function load(k, def) {
@@ -604,7 +608,6 @@ function save(k, v) {
 }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
 
-// IndexedDB durable backup layer
 let idbDb = null;
 function openIdb() {
   return new Promise(resolve => {
@@ -716,8 +719,9 @@ async function installPwaApp() {
 
 function t() { return I18N[lang] || I18N.bn; }
 function daysSince(dateStr) {
-  const start = new Date(dateStr + 'T00:00:00');
+  const start = new Date(String(dateStr || today) + 'T00:00:00');
   const now = new Date(today + 'T00:00:00');
+  if (isNaN(start.getTime())) return 0;
   return Math.max(0, Math.floor((now - start) / 86400000));
 }
 
@@ -970,7 +974,6 @@ function getDueOrders() {
     .sort((a, b) => b.ageDays - a.ageDays);
 }
 
-// Change 1 (Dashboard): merge multiple due bills of the same party into one row
 function getDuePartiesSummary() {
   const map = new Map();
   for (const o of getDueOrders()) {
@@ -996,18 +999,23 @@ function getDuePartiesSummary() {
   return Array.from(map.values()).sort((a, b) => b.ageDays - a.ageDays);
 }
 
+function normalizeWaPhone(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.length === 10 ? '91' + digits : digits;
+}
+
 function sendDueReminder(orderId, queueOnly = false) {
   const o = orders.find(x => x.id === orderId);
   if (!o) return;
   const age = daysSince(o.date);
   const msg = t().dueMsg(o, age);
-  const digits = (o.retailerPhone || '').replace(/\D/g, '');
-  const phone = digits.length === 10 ? '91' + digits : digits;
+  const phone = normalizeWaPhone(o.retailerPhone);
   if (queueOnly || !navigator.onLine || !phone) {
     waQueue.push({ phone, text: msg, date: today, billNo: o.billNo });
     persistAll();
     document.getElementById('qCount').textContent = waQueue.length;
-    if (!queueOnly) alert(lang === 'bn' ? 'Queue-এ সেভ হয়েছে।' : 'Saved to Queue.');
+    if (!queueOnly) alert(lang === 'bn' ? 'ফোন নম্বর/নেট না থাকায় Queue-এ সেভ হয়েছে।' : 'Saved to Queue.');
     return;
   }
   const win = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
@@ -1029,13 +1037,12 @@ function sendPartyDueReminder(partyKey, queueOnly = false) {
     due: party.totalDue
   };
   const msg = t().dueMsg(combinedOrder, party.ageDays);
-  const digits = (party.retailerPhone || '').replace(/\D/g, '');
-  const phone = digits.length === 10 ? '91' + digits : digits;
+  const phone = normalizeWaPhone(party.retailerPhone);
   if (queueOnly || !navigator.onLine || !phone) {
     waQueue.push({ phone, text: msg, date: today, billNo: party.bills.map(b => b.billNo).join(',') });
     persistAll();
     document.getElementById('qCount').textContent = waQueue.length;
-    if (!queueOnly) alert(lang === 'bn' ? 'Queue-এ সেভ হয়েছে।' : 'Saved to Queue.');
+    if (!queueOnly) alert(lang === 'bn' ? 'ফোন নম্বর/নেট না থাকায় Queue-এ সেভ হয়েছে।' : 'Saved to Queue.');
     return;
   }
   const win = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
@@ -1089,7 +1096,6 @@ function settlePartyDue(partyKey) {
   renderAll();
 }
 
-// Partial payment (+/− against party's total due, FIFO across oldest due bills)
 function applyPartyPartialPayment(partyKey, inputId) {
   const party = getDuePartiesSummary().find(p => p.key === partyKey);
   if (!party) return;
@@ -1135,7 +1141,6 @@ function upsertRetailer(name, phone) {
   }
 }
 
-// Change 2 (Order): keep original retSelect/retNameList hidden, show full party list on tap in filter dropdown
 function togglePartyDropdown(e) {
   if (e) e.stopPropagation();
   partyDropdownOpen = !partyDropdownOpen;
@@ -1506,6 +1511,14 @@ function buildInvoiceText(o) {
   ].join('\n');
 }
 
+function getNextBillNo() {
+  const maxNum = orders.reduce((max, o) => {
+    const m = String(o?.billNo || '').match(/(\d+)$/);
+    return Math.max(max, m ? Number(m[1]) : 0);
+  }, 0);
+  return 'INV-' + String(maxNum + 1).padStart(4, '0');
+}
+
 function saveOrder() {
   const name = document.getElementById('retName').value.trim();
   const phone = document.getElementById('retPhone').value.trim();
@@ -1529,7 +1542,7 @@ function saveOrder() {
   const avgMargin = gross > 0 ? ((marginAmt / gross) * 100).toFixed(1) : '0.0';
 
   const o = {
-    id: Date.now(), billNo: 'INV-' + String(orders.length + 1).padStart(4, '0'), date: today,
+    id: Date.now(), billNo: getNextBillNo(), date: today,
     supplier, proprietor, supplierAddress, supplierPhone,
     retailerName: name, retailerPhone: phone,
     items: itemsCopy, prodName: summaryNames, qty: totalQty, marginPct: avgMargin,
@@ -1554,13 +1567,13 @@ function copyText(txt) { if (!txt) return; navigator.clipboard?.writeText(txt).c
 function copyLastInvoice() {
   if (!lastInvoiceText && orders[0]) lastInvoiceText = buildInvoiceText(orders[0]);
   copyText(lastInvoiceText);
-  if (!navigator.onLine && orders[0]) { waQueue.push({ phone: orders[0].retailerPhone, text: lastInvoiceText, date: today }); persistAll(); }
+  if (!navigator.onLine && orders[0]) { waQueue.push({ phone: normalizeWaPhone(orders[0].retailerPhone), text: lastInvoiceText, date: today }); persistAll(); }
 }
 function openWaLastInvoice() {
   const o = orders[0];
   if (!o) return;
-  const digits = (o.retailerPhone || '').replace(/\D/g, '');
-  const phone = digits.length === 10 ? '91' + digits : digits;
+  const phone = normalizeWaPhone(o.retailerPhone);
+  if (!phone) return alert(lang === 'bn' ? 'সঠিক ফোন নম্বর নেই।' : 'Valid phone number missing.');
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(buildInvoiceText(o))}`, '_blank', 'noopener');
 }
 function flushOfflineQueue() {
@@ -1625,10 +1638,10 @@ function renderReports() {
 function renderDashboard() {
   const now = new Date();
   const monthPrefix = today.slice(0, 7);
-  const weekAgo = new Date(now - 6 * 86400000).toISOString().slice(0, 10);
+  const weekAgo = getLocalDateStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
   const tSum = orders.filter(o => o.date === today).reduce((s, o) => s + Number(o.total || 0), 0);
   const wSum = orders.filter(o => o.date >= weekAgo).reduce((s, o) => s + Number(o.total || 0), 0);
-  const mSum = orders.filter(o => o.date.startsWith(monthPrefix)).reduce((s, o) => s + Number(o.total || 0), 0);
+  const mSum = orders.filter(o => String(o.date || '').startsWith(monthPrefix)).reduce((s, o) => s + Number(o.total || 0), 0);
   const dueSum = orders.reduce((s, o) => s + Number(o.due || 0), 0);
   document.getElementById('dToday').textContent = '₹' + tSum.toFixed(0);
   document.getElementById('dWeek').textContent = '₹' + wSum.toFixed(0);
@@ -1717,22 +1730,41 @@ function stopSpeaking() { if ('speechSynthesis' in window) window.speechSynthesi
 function getBackupJsonString() {
   const data = JSON.stringify(getWorkspacePayload(), null, 2);
   const jb = document.getElementById('jsonBox');
-  if (jb) {
-    jb.value = data;
-    jb.dataset.userEdited = '1';
-  }
+  if (jb) jb.value = data;
   return data;
 }
 
 function downloadBlobFile(content, fileName, mimeType) {
-  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  try {
+    const blob = new Blob([content], { type: mimeType || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 15000);
+  } catch (err) {
+    try {
+      const encoded = encodeURIComponent(content);
+      const a = document.createElement('a');
+      a.href = `data:${mimeType || 'text/plain'};charset=utf-8,${encoded}`;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {
+      copyText(content);
+      alert(lang === 'bn'
+        ? 'ডাউনলোড ব্লক হয়েছে—ব্যাকআপ ক্লিপবোর্ডে কপি করা হয়েছে।'
+        : 'Download blocked—backup copied to clipboard.');
+    }
+  }
 }
 
 function exportJson() {
@@ -1746,18 +1778,44 @@ function copyJsonBackup() {
 async function shareJsonBackup() {
   const data = getBackupJsonString();
   const fileName = `sales-backup-${today}.json`;
-  const file = new File([data], fileName, { type: 'application/json' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ title: `${supplier} Backup (${today})`, files: [file] });
+  const title = `${supplier} Backup (${today})`;
+  try {
+    const file = new File([data], fileName, { type: 'application/json' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title, files: [file] });
       return;
-    } catch (e) {
-      if (e?.name === 'AbortError') return;
     }
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
   }
-  exportJson();
-  copyText(data);
-  alert(lang === 'bn' ? 'ব্যাকআপ ডাউনলোড ও কপি হয়েছে—WhatsApp/Drive-এ পাঠান।' : 'Backup downloaded & copied.');
+
+  try {
+    if (navigator.share) {
+      await navigator.share({ title, text: data });
+      return;
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+  }
+
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(data);
+      alert(lang === 'bn'
+        ? 'ফোন শেয়ার মেনু না থাকায় ব্যাকআপ ক্লিপবোর্ডে কপি হয়েছে—এখন WhatsApp/Email-এ পেস্ট করে পাঠান।'
+        : 'Share sheet unavailable—backup copied to clipboard. Paste in WhatsApp/Email.');
+      return;
+    }
+  } catch {}
+
+  const jb = document.getElementById('jsonBox');
+  if (jb) {
+    jb.focus();
+    jb.select();
+  }
+  alert(lang === 'bn'
+    ? 'শেয়ার করা যায়নি—নিচের JSON বক্স সিলেক্ট করা হয়েছে, কপি করে পাঠান।'
+    : 'Could not share—JSON box selected for manual copy.');
 }
 
 function csvCell(v) {
@@ -1789,7 +1847,7 @@ function exportExcelCsv() {
     ]);
   }
   const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
-  downloadBlobFile(csvContent, `distributor-total-data-${today}.csv`, 'text/csv;charset=utf-8;');
+  downloadBlobFile(csvContent, `distributor-total-data-${today}.csv`, 'text/csv;charset=utf-8');
 }
 function triggerBackupFile() { document.getElementById('backupFileInput').click(); }
 function handleBackupFile(ev) {
@@ -1799,6 +1857,8 @@ function handleBackupFile(ev) {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
+      if (!parsed || typeof parsed !== 'object') return alert('Invalid backup file');
+      if (!confirm(lang === 'bn' ? 'বর্তমান ডাটা ব্যাকআপ দিয়ে রিপ্লেস করবেন?' : 'Replace current data with backup?')) return;
       applyWorkspacePayload(parsed, { isCloud: false });
       pushToCloud();
       alert(lang === 'bn' ? '✅ ব্যাকআপ ফাইল রিস্টোর হয়েছে!' : '✅ Backup restored!');
@@ -1809,6 +1869,8 @@ function handleBackupFile(ev) {
 function importJson() {
   try {
     const parsed = JSON.parse(document.getElementById('jsonBox').value);
+    if (!parsed || typeof parsed !== 'object') return alert('Invalid JSON');
+    if (!confirm(lang === 'bn' ? 'বর্তমান ডাটা JSON দিয়ে রিপ্লেস করবেন?' : 'Replace current data with JSON?')) return;
     applyWorkspacePayload(parsed, { isCloud: false });
     pushToCloud();
     alert(lang === 'bn' ? '✅ ব্যাকআপ ইমপোর্ট হয়েছে!' : '✅ Backup imported!');

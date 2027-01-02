@@ -94,6 +94,7 @@
     .diag-item.err { border-left-color: var(--danger); background: #fef2f2; }
     .diag-item.ok { border-left-color: var(--success); background: #ecfdf5; }
     .pwa-hint { font-size: 0.84rem; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 12px; border-radius: 8px; margin-top: 10px; }
+    .json-meta { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
 
     .sub-bills { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
     .party-picker-wrap { position: relative; }
@@ -492,19 +493,22 @@
     </div>
 
     <div class="card">
-      <h2 data-i18n="backupTitle">👥 JSON ব্যাকআপ, অটো-স্ন্যাপশট ও অফলাইন Queue</h2>
+      <h2 data-i18n="backupTitle">👥 ম্যানুয়াল JSON ইনপুট/আউটপুট, ব্যাকআপ ও অফলাইন Queue</h2>
       <div class="row-actions">
+        <button type="button" class="btn btn-ghost" onclick="loadCurrentJsonToBox(true)">⚙️ বর্তমান ডেটা বক্সে আনুন</button>
         <button type="button" class="btn btn-primary" data-i18n="btnExport" onclick="exportJson()">⬇️ ব্যাকআপ ডাউনলোড (.json)</button>
         <button type="button" class="btn btn-success" onclick="shareJsonBackup()">📤 ব্যাকআপ শেয়ার / পাঠান</button>
         <button type="button" class="btn btn-ghost" onclick="copyJsonBackup()">📋 ব্যাকআপ কপি</button>
         <button type="button" class="btn btn-primary" style="background:#0f766e;" onclick="exportExcelCsv()">📊 এক্সেল শিট (.csv)</button>
         <button type="button" class="btn btn-ghost" onclick="triggerBackupFile()">📂 ফাইল থেকে ইমপোর্ট</button>
         <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;" onchange="handleBackupFile(event)" />
-        <button type="button" class="btn btn-success" data-i18n="btnImport" onclick="importJson()">⬆️ বক্স থেকে ইমপোর্ট</button>
+        <button type="button" class="btn btn-success" data-i18n="btnImport" onclick="importJson(false)">⬆️ বক্স থেকে রিপ্লেস</button>
+        <button type="button" class="btn btn-primary" onclick="importJson(true)">🔀 বক্স থেকে মার্জ</button>
         <button type="button" class="btn btn-ghost" onclick="restoreAutoSnapshot()">♻️ অটো-স্ন্যাপশট রিস্টোর</button>
         <button type="button" class="btn btn-warn" onclick="flushOfflineQueue()">📤 <span data-i18n="btnQueue">অফলাইন WhatsApp Queue</span> (<span id="qCount">0</span>)</button>
       </div>
-      <textarea id="jsonBox" rows="6" style="margin-top:10px;" placeholder="JSON ব্যাকআপ..."></textarea>
+      <div class="json-meta" id="jsonBoxStatus">ম্যানুয়াল মোড: নিচের বক্সে অন্য ফোনের JSON পেস্ট করে 'বক্স থেকে রিপ্লেস' বা 'বক্স থেকে মার্জ' চাপুন।</div>
+      <textarea id="jsonBox" rows="8" style="margin-top:8px;" placeholder="এখানে JSON ব্যাকআপ পেস্ট করুন বা 'বর্তমান ডেটা বক্সে আনুন' চাপুন..."></textarea>
     </div>
   </div>
 </div>
@@ -537,7 +541,7 @@ const I18N = {
     btnSyncOn: '🔌 লাইভ সিঙ্ক চালু ও পুশ করুন', btnPull: '⬇️ এখনই ক্লাউড থেকে আনুন',
     aiTitle: '🤖 লাইভ AI হেল্প, সমস্যা ডায়াগনসিস ও ভয়েস', lblAiIssueInput: 'কোনো আপডেট বা সমস্যা লিখুন (AI কারণসহ বুঝিয়ে দেবে)',
     btnAi: '✨ AI-কে জিজ্ঞেস করুন / বিশ্লেষণ', btnCopyPrompt: '📋 প্রম্পট কপি',
-    backupTitle: '👥 JSON ব্যাকআপ, অটো-স্ন্যাপশট ও অফলাইন Queue', btnExport: '⬇️ ব্যাকআপ ডাউনলোড (.json)', btnImport: '⬆️ বক্স থেকে ইমপোর্ট', btnQueue: 'অফলাইন WhatsApp Queue',
+    backupTitle: '👥 ম্যানুয়াল JSON ইনপুট/আউটপুট, ব্যাকআপ ও অফলাইন Queue', btnExport: '⬇️ ব্যাকআপ ডাউনলোড (.json)', btnImport: '⬆️ বক্স থেকে রিপ্লেস', btnQueue: 'অফলাইন WhatsApp Queue',
     sumGross: 'মূল রেট', sumMargin: 'মার্জিন ছাড়', sumActual: 'অ্যাকচুয়াল বিল', sumDue: 'বাকি', sumStatus: 'স্ট্যাটাস',
     costPrefix: 'মোট স্টক ক্রয় মূল্য: ₹',
     retNotice: (name, phone, count, due) => `ℹ️ এই পার্টির নাম ("${name}") আগে থেকেই সেভ আছে — ফোন: ${phone || '-'}। পূর্বের বিল: ${count} | বাকি: ₹${due.toFixed(2)}`,
@@ -568,7 +572,7 @@ const I18N = {
     btnSyncOn: '🔌 Enable Live Sync & Push', btnPull: '⬇️ Pull From Cloud Now',
     aiTitle: '🤖 Live AI Help, Diagnostics & Voice', lblAiIssueInput: 'Describe any update or issue (AI explains what & why)',
     btnAi: '✨ Ask AI / Analyze', btnCopyPrompt: '📋 Copy Prompt',
-    backupTitle: '👥 JSON Backup, Auto-Snapshot & Offline Queue', btnExport: '⬇️ Export Backup (.json)', btnImport: '⬆️ Import From Box', btnQueue: 'Offline WhatsApp Queue',
+    backupTitle: '👥 Manual JSON Input/Output, Backup & Offline Queue', btnExport: '⬇️ Export Backup (.json)', btnImport: '⬆️ Replace From Box', btnQueue: 'Offline WhatsApp Queue',
     sumGross: 'Gross', sumMargin: 'Margin', sumActual: 'Actual Bill', sumDue: 'Due', sumStatus: 'Status',
     costPrefix: 'Total Stock Buy Value: ₹',
     retNotice: (name, phone, count, due) => `ℹ️ Retailer "${name}" already exists — Phone: ${phone || '-'}. Past Bills: ${count} | Due: ₹${due.toFixed(2)}`,
@@ -735,6 +739,18 @@ document.addEventListener('click', (e) => {
   }
 });
 
+(function bindJsonBoxManualEdit() {
+  const jb = document.getElementById('jsonBox');
+  if (!jb) return;
+  jb.addEventListener('input', () => {
+    jb.dataset.userEdited = '1';
+    const st = document.getElementById('jsonBoxStatus');
+    if (st) st.textContent = lang === 'bn'
+      ? '✍️ ম্যানুয়াল JSON এডিট সক্রিয় (অটো-স্ন্যাপশট ওভাররাইট করবে না)।'
+      : '✍️ Manual JSON edit active (auto-snapshot will not overwrite).';
+  });
+})();
+
 function applyLang() {
   const d = t();
   document.documentElement.lang = lang;
@@ -826,6 +842,18 @@ function getWorkspacePayload() {
   };
 }
 
+function loadCurrentJsonToBox(showToast = false) {
+  const jb = document.getElementById('jsonBox');
+  if (!jb) return;
+  delete jb.dataset.userEdited;
+  jb.value = JSON.stringify(getWorkspacePayload(), null, 2);
+  const st = document.getElementById('jsonBoxStatus');
+  if (st) st.textContent = lang === 'bn'
+    ? `✅ বর্তমান ডেটা লোড হয়েছে (${retailers.length} পার্টি, ${products.length} প্রোডাক্ট, ${orders.length} বিল)।`
+    : `✅ Current data loaded (${retailers.length} parties, ${products.length} products, ${orders.length} bills).`;
+  if (showToast) alert(lang === 'bn' ? 'বর্তমান ডেটা JSON বক্সে লোড হয়েছে।' : 'Current data loaded into JSON box.');
+}
+
 function saveAutoSnapshot() {
   const snap = getWorkspacePayload();
   save(KEYS.snapshot, snap);
@@ -850,6 +878,56 @@ function persistAll(pushCloud = true) {
   if (pushCloud) pushToCloud();
 }
 
+function mergeWorkspacePayload(d) {
+  if (!d || typeof d !== 'object') return;
+  if (typeof d.supplier === 'string' && d.supplier.trim()) { supplier = d.supplier.trim(); supInput.value = supplier; }
+  if (typeof d.proprietor === 'string' && d.proprietor.trim()) { proprietor = d.proprietor.trim(); propInput.value = proprietor; }
+  if (typeof d.supplierAddress === 'string' && d.supplierAddress.trim()) { supplierAddress = d.supplierAddress.trim(); supAddrInput.value = supplierAddress; }
+  if (typeof d.supplierPhone === 'string' && d.supplierPhone.trim()) { supplierPhone = d.supplierPhone.trim(); supPhoneInput.value = supplierPhone; }
+
+  if (Array.isArray(d.retailers)) {
+    for (const r of d.retailers) {
+      if (r && r.name) upsertRetailer(r.name, r.phone || '');
+    }
+  }
+  if (Array.isArray(d.products)) {
+    for (const p of d.products) {
+      if (!p || !p.code || !p.name) continue;
+      const variety = String(p.variety || '');
+      const idx = products.findIndex(x => x.code.toLowerCase() === String(p.code).toLowerCase() && String(x.variety || '').toLowerCase() === variety.toLowerCase());
+      if (idx > -1) {
+        products[idx].stock = Math.max(Number(products[idx].stock || 0), Number(p.stock || 0));
+        if (p.buyRate !== undefined) products[idx].buyRate = Number(p.buyRate);
+      } else {
+        products.push({ id: p.id || (Date.now() + Math.random()), code: p.code, name: p.name, variety, buyRate: Number(p.buyRate || 0), stock: Number(p.stock || 0) });
+      }
+    }
+  }
+  if (Array.isArray(d.orders)) {
+    const existingKeys = new Set(orders.map(o => `${o.billNo}|${o.date}|${o.retailerName}|${Number(o.total || 0).toFixed(2)}`));
+    for (const o of d.orders) {
+      if (!o || !o.billNo) continue;
+      const key = `${o.billNo}|${o.date}|${o.retailerName}|${Number(o.total || 0).toFixed(2)}`;
+      if (!existingKeys.has(key)) {
+        orders.unshift(o);
+        existingKeys.add(key);
+      }
+    }
+    orders.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+  }
+  if (Array.isArray(d.waQueue)) {
+    const seenQ = new Set(waQueue.map(q => `${q.phone}|${q.billNo}|${q.text}`));
+    for (const q of d.waQueue) {
+      const k = `${q?.phone || ''}|${q?.billNo || ''}|${q?.text || ''}`;
+      if (!seenQ.has(k)) { waQueue.push(q); seenQ.add(k); }
+    }
+  }
+  const jb = document.getElementById('jsonBox');
+  if (jb) delete jb.dataset.userEdited;
+  persistAll(false);
+  renderAll();
+}
+
 function applyWorkspacePayload(d, { isCloud = false } = {}) {
   if (!d || typeof d !== 'object') return;
   if (typeof d.supplier === 'string' && d.supplier.trim()) { supplier = d.supplier.trim(); supInput.value = supplier; }
@@ -862,6 +940,8 @@ function applyWorkspacePayload(d, { isCloud = false } = {}) {
   if (Array.isArray(d.waQueue)) waQueue = d.waQueue;
   if (d.lang === 'bn' || d.lang === 'en') lang = d.lang;
   if (typeof d.autoPrompt === 'boolean') autoPrompt = d.autoPrompt;
+  const jb = document.getElementById('jsonBox');
+  if (jb) delete jb.dataset.userEdited;
   persistAll(false);
   renderAll();
 }
@@ -1005,27 +1085,6 @@ function normalizeWaPhone(rawPhone) {
   return digits.length === 10 ? '91' + digits : digits;
 }
 
-function sendDueReminder(orderId, queueOnly = false) {
-  const o = orders.find(x => x.id === orderId);
-  if (!o) return;
-  const age = daysSince(o.date);
-  const msg = t().dueMsg(o, age);
-  const phone = normalizeWaPhone(o.retailerPhone);
-  if (queueOnly || !navigator.onLine || !phone) {
-    waQueue.push({ phone, text: msg, date: today, billNo: o.billNo });
-    persistAll();
-    document.getElementById('qCount').textContent = waQueue.length;
-    if (!queueOnly) alert(lang === 'bn' ? 'ফোন নম্বর/নেট না থাকায় Queue-এ সেভ হয়েছে।' : 'Saved to Queue.');
-    return;
-  }
-  const win = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-  if (!win) {
-    waQueue.push({ phone, text: msg, date: today, billNo: o.billNo });
-    persistAll();
-    document.getElementById('qCount').textContent = waQueue.length;
-  }
-}
-
 function sendPartyDueReminder(partyKey, queueOnly = false) {
   const party = getDuePartiesSummary().find(p => p.key === partyKey);
   if (!party) return;
@@ -1069,16 +1128,6 @@ function autoForwardOverdue() {
     overdue.slice(1).forEach(p => sendPartyDueReminder(p.key, true));
     alert(lang === 'bn' ? `প্রথম পার্টি (${first.retailerName})-এর WhatsApp খোলা হয়েছে; বাকি ${overdue.length - 1}টি Queue-এ রাখা হয়েছে।` : `Opened WhatsApp for ${first.retailerName}; remaining ${overdue.length - 1} queued.`);
   }
-}
-
-function settleDue(orderId) {
-  const o = orders.find(x => x.id === orderId);
-  if (!o) return;
-  o.paid = Number(o.total || 0);
-  o.due = 0;
-  o.status = 'Paid';
-  persistAll();
-  renderAll();
 }
 
 function settlePartyDue(partyKey) {
@@ -1263,17 +1312,37 @@ function saveProduct() {
   const buyRate = parseFloat(document.getElementById('pBuyRate').value);
   const stock = parseInt(document.getElementById('pStock').value, 10);
   if (!code || !name || isNaN(buyRate) || isNaN(stock)) return alert('Required fields missing');
+
+  const codeNorm = code.toLowerCase();
   if (editId) {
+    const conflict = products.find(p => String(p.id) !== editId && p.code.toLowerCase() === codeNorm);
+    if (conflict) {
+      alert(
+        lang === 'bn'
+          ? `⚠️ সতর্কতা: একই কোড "${code}" আগে থেকেই "${conflict.name}" (${conflict.variety || '-'}) প্রোডাক্টে আছে! অন্য কোড ব্যবহার করুন।`
+          : `⚠️ Warning: Code "${code}" already exists on "${conflict.name}" (${conflict.variety || '-'}). Use a unique code.`
+      );
+      return;
+    }
     const idx = products.findIndex(p => String(p.id) === editId);
     if (idx > -1) products[idx] = { id: Number(editId), code, name, variety, buyRate, stock };
   } else {
-    const dupIdx = products.findIndex(
-      p => p.code.toLowerCase() === code.toLowerCase() && (p.variety || '').toLowerCase() === variety.toLowerCase()
-    );
-    if (dupIdx > -1) {
-      products[dupIdx].stock = Number(products[dupIdx].stock || 0) + stock;
-      products[dupIdx].buyRate = buyRate;
-      alert(lang === 'bn' ? `একই কোড ও ভ্যারাইটির স্টকে +${stock} যোগ হয়েছে!` : `Added +${stock} to existing code & variety!`);
+    const dupCodeMatches = products.filter(p => p.code.toLowerCase() === codeNorm);
+    if (dupCodeMatches.length > 0) {
+      const exactMatch = dupCodeMatches.find(p => (p.variety || '').toLowerCase() === variety.toLowerCase()) || dupCodeMatches[0];
+      const existingSummary = dupCodeMatches
+        .map(p => `${p.name} [${p.variety || '-'} | Stock: ${p.stock}]`)
+        .join(', ');
+      const addToExisting = confirm(
+        lang === 'bn'
+          ? `⚠️ একই কোড "${code}" ইতিমধ্যে স্টকে আছে!\nবিদ্যমান প্রোডাক্ট: ${existingSummary}\n\nOK চাপলে "${exactMatch.name}"-এর স্টকে +${stock} যোগ হবে (রেট আপডেট হবে)।\nCancel চাপলে সেভ বাতিল হবে—আপনি কোড বদলাতে পারবেন।`
+          : `⚠️ Duplicate code "${code}" already exists!\nExisting: ${existingSummary}\n\nPress OK to add +${stock} to "${exactMatch.name}", or Cancel to change the code.`
+      );
+      if (!addToExisting) return;
+      exactMatch.stock = Number(exactMatch.stock || 0) + stock;
+      exactMatch.buyRate = buyRate;
+      if (variety && !exactMatch.variety) exactMatch.variety = variety;
+      alert(lang === 'bn' ? `✅ একই কোড "${code}"-এর স্টকে +${stock} যোগ হয়েছে!` : `✅ Added +${stock} to existing code "${code}"!`);
     } else {
       products.push({ id: Date.now(), code, name, variety, buyRate, stock });
     }
@@ -1730,7 +1799,10 @@ function stopSpeaking() { if ('speechSynthesis' in window) window.speechSynthesi
 function getBackupJsonString() {
   const data = JSON.stringify(getWorkspacePayload(), null, 2);
   const jb = document.getElementById('jsonBox');
-  if (jb) jb.value = data;
+  if (jb) {
+    delete jb.dataset.userEdited;
+    jb.value = data;
+  }
   return data;
 }
 
@@ -1858,23 +1930,41 @@ function handleBackupFile(ev) {
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
       if (!parsed || typeof parsed !== 'object') return alert('Invalid backup file');
-      if (!confirm(lang === 'bn' ? 'বর্তমান ডাটা ব্যাকআপ দিয়ে রিপ্লেস করবেন?' : 'Replace current data with backup?')) return;
-      applyWorkspacePayload(parsed, { isCloud: false });
-      pushToCloud();
-      alert(lang === 'bn' ? '✅ ব্যাকআপ ফাইল রিস্টোর হয়েছে!' : '✅ Backup restored!');
+      const shouldMerge = confirm(lang === 'bn'
+        ? 'OK চাপলে বর্তমান ডেটার সাথে মার্জ হবে; Cancel চাপলে রিপ্লেস অপশন দেখাবে।'
+        : 'OK to MERGE with current data; Cancel to choose REPLACE.');
+      if (shouldMerge) {
+        mergeWorkspacePayload(parsed);
+        pushToCloud();
+        alert(lang === 'bn' ? '✅ ব্যাকআপ ফাইল মার্জ হয়েছে!' : '✅ Backup merged!');
+      } else {
+        if (!confirm(lang === 'bn' ? 'বর্তমান সব ডেটা মুছে ব্যাকআপ দিয়ে রিপ্লেস করবেন?' : 'Replace all current data with backup?')) return;
+        applyWorkspacePayload(parsed, { isCloud: false });
+        pushToCloud();
+        alert(lang === 'bn' ? '✅ ব্যাকআপ ফাইল রিস্টোর হয়েছে!' : '✅ Backup restored!');
+      }
     } catch { alert('Invalid backup file'); }
+    ev.target.value = '';
   };
   reader.readAsText(file);
 }
-function importJson() {
+function importJson(mergeMode = false) {
   try {
-    const parsed = JSON.parse(document.getElementById('jsonBox').value);
+    const raw = (document.getElementById('jsonBox').value || '').trim();
+    if (!raw) return alert(lang === 'bn' ? 'আগে JSON বক্সে ডেটা পেস্ট করুন।' : 'Paste JSON into the box first.');
+    const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return alert('Invalid JSON');
-    if (!confirm(lang === 'bn' ? 'বর্তমান ডাটা JSON দিয়ে রিপ্লেস করবেন?' : 'Replace current data with JSON?')) return;
-    applyWorkspacePayload(parsed, { isCloud: false });
-    pushToCloud();
-    alert(lang === 'bn' ? '✅ ব্যাকআপ ইমপোর্ট হয়েছে!' : '✅ Backup imported!');
-  } catch { alert('Invalid JSON'); }
+    if (mergeMode) {
+      mergeWorkspacePayload(parsed);
+      pushToCloud();
+      alert(lang === 'bn' ? '✅ JSON ডেটা বর্তমান ডেটার সাথে মার্জ হয়েছে!' : '✅ JSON merged!');
+    } else {
+      if (!confirm(lang === 'bn' ? 'বর্তমান সব ডেটা মুছে JSON দিয়ে রিপ্লেস করবেন?' : 'Replace all current data with JSON?')) return;
+      applyWorkspacePayload(parsed, { isCloud: false });
+      pushToCloud();
+      alert(lang === 'bn' ? '✅ ব্যাকআপ ইমপোর্ট হয়েছে!' : '✅ Backup imported!');
+    }
+  } catch { alert(lang === 'bn' ? 'JSON ফরম্যাট সঠিক নয়।' : 'Invalid JSON'); }
 }
 function restoreAutoSnapshot() {
   const snap = load(KEYS.snapshot, null);

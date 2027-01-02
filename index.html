@@ -148,7 +148,8 @@
     <button type="button" class="btn btn-ghost" id="langBtn" onclick="toggleLang()">🌐 English</button>
     <button type="button" class="btn btn-ghost" id="refreshBtn" onclick="forceSyncAndRefresh()">🔄 সব আপডেট</button>
     <input id="supplierName" placeholder="ফার্ম / টিম (Asma Enterprise)" />
-    <input id="proprietorName" placeholder="প্রোপাইটার নাম" />
+    <input id="proprietorName" placeholder="প্রোপাইটরের নাম" />
+    <input id="supplierAddress" placeholder="প্রোপাইটরের অ্যাড্রেস" style="width:185px;" />
     <input id="supplierPhone" placeholder="ফার্ম ফোন নম্বর" style="width:135px;" />
     <span id="todayLabel"></span>
   </div>
@@ -411,7 +412,10 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <h2 style="margin:0; border:none; padding:0;" data-i18n="repTitle">📑 সেলস রিপোর্ট ও পার্টি ইনভয়েস</h2>
-        <input id="repSearch" oninput="renderReports()" placeholder="ইনভয়েস নং (INV-0001) বা পার্টি খুঁজুন..." style="max-width:300px;" />
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-success btn-sm" onclick="exportExcelCsv()">📊 এক্সেল শিট (.csv)</button>
+          <input id="repSearch" oninput="renderReports()" placeholder="ইনভয়েস নং (INV-0001) বা পার্টি খুঁজুন..." style="max-width:300px;" />
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -494,6 +498,9 @@
       <h2 data-i18n="backupTitle">👥 JSON ব্যাকআপ, অটো-স্ন্যাপশট ও অফলাইন Queue</h2>
       <div class="row-actions">
         <button type="button" class="btn btn-primary" data-i18n="btnExport" onclick="exportJson()">⬇️ ব্যাকআপ ডাউনলোড (.json)</button>
+        <button type="button" class="btn btn-success" onclick="shareJsonBackup()">📤 ব্যাকআপ শেয়ার / পাঠান</button>
+        <button type="button" class="btn btn-ghost" onclick="copyJsonBackup()">📋 ব্যাকআপ কপি</button>
+        <button type="button" class="btn btn-primary" style="background:#0f766e;" onclick="exportExcelCsv()">📊 এক্সেল শিট (.csv)</button>
         <button type="button" class="btn btn-ghost" onclick="triggerBackupFile()">📂 ফাইল থেকে ইমপোর্ট</button>
         <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;" onchange="handleBackupFile(event)" />
         <button type="button" class="btn btn-success" data-i18n="btnImport" onclick="importJson()">⬆️ বক্স থেকে ইমপোর্ট</button>
@@ -512,7 +519,7 @@ const I18N = {
   bn: {
     appTitle: '🚚 ডিস্ট্রিবিউটর সেলস, স্টক ও ইনভয়েস',
     langBtn: '🌐 English', refreshBtn: '🔄 সব আপডেট',
-    supPh: 'ফার্ম / টিম (Asma Enterprise)', propPh: 'প্রোপাইটার নাম', supPhonePh: 'ফার্ম ফোন নম্বর',
+    supPh: 'ফার্ম / টিম (Asma Enterprise)', propPh: 'প্রোপাইটরের নাম', addrPh: 'প্রোপাইটরের অ্যাড্রেস', supPhonePh: 'ফার্ম ফোন নম্বর',
     tabs: { dash: 'ড্যাশবোর্ড', order: 'নতুন সেল / অর্ডার', prod: 'প্রোডাক্ট ও স্টক', rep: 'রিপোর্ট ও ইনভয়েস', sync: 'সিঙ্ক ও AI হেল্প' },
     dToday: 'আজকের সেলস', dWeek: 'গত ৭ দিনের সেলস', dMonth: 'এই মাসের সেলস', dPerDay: 'পার ডে গড় সেলস (মাস)', dDue: 'মোট বাকি (Due)',
     duePartyTitle: '🚨 ডিউ পার্টি তালিকা (৭ দিনের নোটিশ)', lblAutoPrompt: 'খুললেই ৭ দিন+ ডিউ অটো-ফরওয়ার্ড প্রম্পট',
@@ -538,12 +545,12 @@ const I18N = {
     costPrefix: 'মোট স্টক ক্রয় মূল্য: ₹',
     retNotice: (name, phone, count, due) => `ℹ️ এই পার্টির নাম ("${name}") আগে থেকেই সেভ আছে — ফোন: ${phone || '-'}। পূর্বের বিল: ${count} | বাকি: ₹${due.toFixed(2)}`,
     overdueBanner: (count, sum) => `⚠️ ৭ দিন বা তার বেশি সময় ধরে ${count}টি ডিউ বিল বাকি আছে (মোট ₹${sum.toFixed(2)})। ইমিডিয়েটলি পরিশোধের নোটিশ ফরওয়ার্ড করুন।`,
-    dueMsg: (o, days) => `নমস্কার ${o.retailerName},\n${o.supplier || supplier}${proprietor ? ` (${proprietor})` : ''} থেকে আপনার বিল নং ${o.billNo} (${o.date}, ${days} দিন)-এর ₹${Number(o.due).toFixed(2)} ডিউ পেমেন্ট এখনো ক্লিয়ার হয়নি। ইমিডিয়েটলি সেটি পরিশোধ করুন।${supplierPhone ? `\nযোগাযোগ: ${supplierPhone}` : ''}`
+    dueMsg: (o, days) => `নমস্কার ${o.retailerName},\n${o.supplier || supplier}${proprietor ? ` (${proprietor})` : ''}${supplierAddress ? ` - ${supplierAddress}` : ''} থেকে আপনার বিল নং ${o.billNo} (${o.date}, ${days} দিন)-এর ₹${Number(o.due).toFixed(2)} ডিউ পেমেন্ট এখনো ক্লিয়ার হয়নি। ইমিডিয়েটলি সেটি পরিশোধ করুন।${supplierPhone ? `\nযোগাযোগ: ${supplierPhone}` : ''}`
   },
   en: {
     appTitle: '🚚 Distributor Sales, Stock & Invoice',
     langBtn: '🌐 বাংলা', refreshBtn: '🔄 Refresh All',
-    supPh: 'Firm / Team (Asma Enterprise)', propPh: 'Proprietor Name', supPhonePh: 'Firm Phone',
+    supPh: 'Firm / Team (Asma Enterprise)', propPh: 'Proprietor Name', addrPh: 'Proprietor Address', supPhonePh: 'Firm Phone',
     tabs: { dash: 'Dashboard', order: 'New Sale / Order', prod: 'Products & Stock', rep: 'Reports & Invoice', sync: 'Sync & AI Help' },
     dToday: "Today's Sales", dWeek: 'Last 7 Days Sales', dMonth: 'This Month Sales', dPerDay: 'Avg Sales / Day', dDue: 'Total Due',
     duePartyTitle: '🚨 Due Party List (7-Day Notice)', lblAutoPrompt: 'Auto-forward prompt for 7d+ due on open',
@@ -569,12 +576,13 @@ const I18N = {
     costPrefix: 'Total Stock Buy Value: ₹',
     retNotice: (name, phone, count, due) => `ℹ️ Retailer "${name}" already exists — Phone: ${phone || '-'}. Past Bills: ${count} | Due: ₹${due.toFixed(2)}`,
     overdueBanner: (count, sum) => `⚠️ ${count} due bill(s) are 7+ days overdue (Total ₹${sum.toFixed(2)}). Forward immediate payment reminders.`,
-    dueMsg: (o, days) => `Hello ${o.retailerName},\nYour due payment of ₹${Number(o.due).toFixed(2)} for Bill ${o.billNo} (${o.date}, ${days} days) from ${o.supplier || supplier}${proprietor ? ` (${proprietor})` : ''} is still pending. Please clear it immediately.${supplierPhone ? `\nContact: ${supplierPhone}` : ''}`
+    dueMsg: (o, days) => `Hello ${o.retailerName},\nYour due payment of ₹${Number(o.due).toFixed(2)} for Bill ${o.billNo} (${o.date}, ${days} days) from ${o.supplier || supplier}${proprietor ? ` (${proprietor})` : ''}${supplierAddress ? ` - ${supplierAddress}` : ''} is still pending. Please clear it immediately.${supplierPhone ? `\nContact: ${supplierPhone}` : ''}`
   }
 };
 
 const KEYS = {
   lang: 'dist_app_lang_v6', supplier: 'dist_app_supplier_v6', proprietor: 'dist_app_proprietor_v6',
+  supplierAddress: 'dist_app_supplier_address_v6',
   supplierPhone: 'dist_app_supplier_phone_v6', autoPrompt: 'dist_app_auto_prompt_v6', retailers: 'dist_app_retailers_v6',
   products: 'dist_app_products_v6', orders: 'dist_app_orders_v6', waQueue: 'dist_app_wa_queue_v6',
   cloudCfg: 'dist_app_cloud_cfg_v6', aiCfg: 'dist_app_ai_cfg_v6', snapshot: 'dist_app_snapshot_v6'
@@ -638,6 +646,7 @@ function idbGetAll() {
 let lang = localStorage.getItem(KEYS.lang) || 'bn';
 let supplier = localStorage.getItem(KEYS.supplier) || 'Asma Enterprise';
 let proprietor = localStorage.getItem(KEYS.proprietor) || '';
+let supplierAddress = localStorage.getItem(KEYS.supplierAddress) || '';
 let supplierPhone = localStorage.getItem(KEYS.supplierPhone) || '';
 let autoPrompt = localStorage.getItem(KEYS.autoPrompt) === '1';
 let retailers = load(KEYS.retailers, [{ name: 'রাম এন্টারপ্রাইজ', phone: '9830000000' }]);
@@ -730,6 +739,7 @@ function applyLang() {
   document.getElementById('refreshBtn').textContent = d.refreshBtn;
   document.getElementById('supplierName').placeholder = d.supPh;
   document.getElementById('proprietorName').placeholder = d.propPh;
+  document.getElementById('supplierAddress').placeholder = d.addrPh;
   document.getElementById('supplierPhone').placeholder = d.supPhonePh;
   document.getElementById('autoPromptCheck').checked = autoPrompt;
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -761,26 +771,32 @@ function toggleAutoPrompt() {
 
 const supInput = document.getElementById('supplierName');
 const propInput = document.getElementById('proprietorName');
+const supAddrInput = document.getElementById('supplierAddress');
 const supPhoneInput = document.getElementById('supplierPhone');
 supInput.value = supplier;
 propInput.value = proprietor;
+supAddrInput.value = supplierAddress;
 supPhoneInput.value = supplierPhone;
 
 function onSupplierMetaChange() {
   supplier = supInput.value.trim() || 'Asma Enterprise';
   proprietor = propInput.value.trim();
+  supplierAddress = supAddrInput.value.trim();
   supplierPhone = supPhoneInput.value.trim();
   localStorage.setItem(KEYS.supplier, supplier);
   localStorage.setItem(KEYS.proprietor, proprietor);
+  localStorage.setItem(KEYS.supplierAddress, supplierAddress);
   localStorage.setItem(KEYS.supplierPhone, supplierPhone);
   idbPut(KEYS.supplier, supplier);
   idbPut(KEYS.proprietor, proprietor);
+  idbPut(KEYS.supplierAddress, supplierAddress);
   idbPut(KEYS.supplierPhone, supplierPhone);
   saveAutoSnapshot();
   pushToCloud();
 }
 supInput.addEventListener('input', onSupplierMetaChange);
 propInput.addEventListener('input', onSupplierMetaChange);
+supAddrInput.addEventListener('input', onSupplierMetaChange);
 supPhoneInput.addEventListener('input', onSupplierMetaChange);
 
 document.getElementById('sbRoom').value = cloudCfg.room || '';
@@ -801,7 +817,7 @@ updateNetStatus();
 
 function getWorkspacePayload() {
   return {
-    version: 6, lang, autoPrompt, supplier, proprietor, supplierPhone,
+    version: 6, lang, autoPrompt, supplier, proprietor, supplierAddress, supplierPhone,
     retailers, products, orders, waQueue, updatedAt: new Date().toISOString()
   };
 }
@@ -820,9 +836,11 @@ function persistAll(pushCloud = true) {
   save(KEYS.waQueue, waQueue);
   localStorage.setItem(KEYS.supplier, supplier);
   localStorage.setItem(KEYS.proprietor, proprietor);
+  localStorage.setItem(KEYS.supplierAddress, supplierAddress);
   localStorage.setItem(KEYS.supplierPhone, supplierPhone);
   idbPut(KEYS.supplier, supplier);
   idbPut(KEYS.proprietor, proprietor);
+  idbPut(KEYS.supplierAddress, supplierAddress);
   idbPut(KEYS.supplierPhone, supplierPhone);
   saveAutoSnapshot();
   if (pushCloud) pushToCloud();
@@ -832,6 +850,7 @@ function applyWorkspacePayload(d, { isCloud = false } = {}) {
   if (!d || typeof d !== 'object') return;
   if (typeof d.supplier === 'string' && d.supplier.trim()) { supplier = d.supplier.trim(); supInput.value = supplier; }
   if (typeof d.proprietor === 'string' && (d.proprietor.trim() || !isCloud || !proprietor)) { proprietor = d.proprietor.trim(); propInput.value = proprietor; }
+  if (typeof d.supplierAddress === 'string' && (d.supplierAddress.trim() || !isCloud || !supplierAddress)) { supplierAddress = d.supplierAddress.trim(); supAddrInput.value = supplierAddress; }
   if (typeof d.supplierPhone === 'string' && (d.supplierPhone.trim() || !isCloud || !supplierPhone)) { supplierPhone = d.supplierPhone.trim(); supPhoneInput.value = supplierPhone; }
   if (Array.isArray(d.retailers) && (d.retailers.length > 0 || !isCloud)) retailers = d.retailers;
   if (Array.isArray(d.products) && (d.products.length > 0 || !isCloud)) products = d.products.map(p => ({ variety: '', ...p }));
@@ -849,6 +868,7 @@ async function hydrateFromIdbIfEmpty() {
   const hasLocalOrders = orders.length > 0;
   const hasLocalProp = Boolean(proprietor);
   if (!hasLocalProp && typeof all[KEYS.proprietor] === 'string' && all[KEYS.proprietor]) { proprietor = all[KEYS.proprietor]; propInput.value = proprietor; }
+  if (!supplierAddress && typeof all[KEYS.supplierAddress] === 'string' && all[KEYS.supplierAddress]) { supplierAddress = all[KEYS.supplierAddress]; supAddrInput.value = supplierAddress; }
   if (!supplierPhone && typeof all[KEYS.supplierPhone] === 'string' && all[KEYS.supplierPhone]) { supplierPhone = all[KEYS.supplierPhone]; supPhoneInput.value = supplierPhone; }
   if (!hasLocalOrders && Array.isArray(all[KEYS.orders]) && all[KEYS.orders].length) orders = all[KEYS.orders];
   if (Array.isArray(all[KEYS.retailers]) && all[KEYS.retailers].length > retailers.length) retailers = all[KEYS.retailers];
@@ -1463,8 +1483,9 @@ function calcCartSummary() {
 function buildInvoiceText(o) {
   const sup = o.supplier || supplier;
   const prop = o.proprietor ?? proprietor;
+  const addr = o.supplierAddress ?? supplierAddress;
   const sPhone = o.supplierPhone ?? supplierPhone;
-  const fromLine = `From: ${sup}${prop ? ` (Prop: ${prop})` : ''}${sPhone ? ` | Ph: ${sPhone}` : ''}`;
+  const fromLine = `From: ${sup}${prop ? ` (Prop: ${prop})` : ''}${addr ? ` | Addr: ${addr}` : ''}${sPhone ? ` | Ph: ${sPhone}` : ''}`;
   const lines = Array.isArray(o.items) && o.items.length
     ? o.items.map((it, idx) => `${idx + 1}. [${it.code}] ${it.name}${it.variety ? ` (${it.variety})` : ''} — ${it.qty} x ₹${Number(it.buyRate).toFixed(2)} (-${it.marginPct}%) = ₹${Number(it.total).toFixed(2)}`)
     : [`1. [${o.code}] ${o.prodName || ''} — ${o.qty} x ₹${Number(o.buyRate || 0).toFixed(2)} = ₹${Number(o.total || 0).toFixed(2)}`];
@@ -1509,7 +1530,7 @@ function saveOrder() {
 
   const o = {
     id: Date.now(), billNo: 'INV-' + String(orders.length + 1).padStart(4, '0'), date: today,
-    supplier, proprietor, supplierPhone,
+    supplier, proprietor, supplierAddress, supplierPhone,
     retailerName: name, retailerPhone: phone,
     items: itemsCopy, prodName: summaryNames, qty: totalQty, marginPct: avgMargin,
     gross, marginAmt, total, paid, due, status
@@ -1693,15 +1714,82 @@ function speakText(text) {
 function speakAiOutput() { speakText(document.getElementById('aiOutput').textContent); }
 function stopSpeaking() { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
 
-function exportJson() {
+function getBackupJsonString() {
   const data = JSON.stringify(getWorkspacePayload(), null, 2);
   const jb = document.getElementById('jsonBox');
-  jb.value = data;
-  jb.dataset.userEdited = '1';
+  if (jb) {
+    jb.value = data;
+    jb.dataset.userEdited = '1';
+  }
+  return data;
+}
+
+function downloadBlobFile(content, fileName, mimeType) {
+  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  a.download = `sales-backup-${today}.json`;
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function exportJson() {
+  downloadBlobFile(getBackupJsonString(), `sales-backup-${today}.json`, 'application/json');
+}
+
+function copyJsonBackup() {
+  copyText(getBackupJsonString());
+}
+
+async function shareJsonBackup() {
+  const data = getBackupJsonString();
+  const fileName = `sales-backup-${today}.json`;
+  const file = new File([data], fileName, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: `${supplier} Backup (${today})`, files: [file] });
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return;
+    }
+  }
+  exportJson();
+  copyText(data);
+  alert(lang === 'bn' ? 'ব্যাকআপ ডাউনলোড ও কপি হয়েছে—WhatsApp/Drive-এ পাঠান।' : 'Backup downloaded & copied.');
+}
+
+function csvCell(v) {
+  const s = String(v ?? '').replace(/"/g, '""');
+  return `"${s}"`;
+}
+
+function exportExcelCsv() {
+  const rows = [];
+  rows.push(['Section', 'Bill/Code', 'Date', 'Party/Name', 'Phone/Variety', 'Qty/Stock', 'Rate/Gross', 'Margin%', 'Total/Value', 'Paid', 'Due', 'Status']);
+  for (const o of orders) {
+    rows.push([
+      'ORDERS', o.billNo, o.date, o.retailerName, o.retailerPhone || '',
+      o.qty ?? '', o.gross ?? o.total ?? 0, o.marginPct ?? 0, o.total ?? 0,
+      o.paid ?? 0, o.due ?? 0, o.status || ''
+    ]);
+  }
+  for (const p of products) {
+    rows.push([
+      'STOCK', p.code, today, p.name, p.variety || '',
+      p.stock ?? 0, p.buyRate ?? 0, '', (Number(p.buyRate || 0) * Number(p.stock || 0)).toFixed(2),
+      '', '', Number(p.stock || 0) <= 10 ? 'Low Stock' : 'OK'
+    ]);
+  }
+  for (const d of getDuePartiesSummary()) {
+    rows.push([
+      'DUE_SUMMARY', d.bills.map(b => b.billNo).join(' | '), today, d.retailerName, d.retailerPhone || '',
+      d.bills.length, '', '', '', '', d.totalDue.toFixed(2), d.ageDays >= 7 ? '7d+ Overdue' : 'Due'
+    ]);
+  }
+  const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+  downloadBlobFile(csvContent, `distributor-total-data-${today}.csv`, 'text/csv;charset=utf-8;');
 }
 function triggerBackupFile() { document.getElementById('backupFileInput').click(); }
 function handleBackupFile(ev) {
@@ -1737,7 +1825,7 @@ function getAiPromptText() {
   const dueTotal = orders.reduce((s, o) => s + Number(o.due || 0), 0).toFixed(0);
   const overdueCount = getDuePartiesSummary().filter(p => p.ageDays >= 7).length;
   const userIssue = (document.getElementById('aiIssueInput')?.value || '').trim();
-  return `Firm: ${supplier} | Prop: ${proprietor || '-'} | Retailers: ${retailers.length} | Bills: ${orders.length} | Due: ₹${dueTotal} | 7d+ Overdue Parties: ${overdueCount}${userIssue ? ` | Issue: ${userIssue}` : ''}`;
+  return `Firm: ${supplier} | Prop: ${proprietor || '-'} | Addr: ${supplierAddress || '-'} | Retailers: ${retailers.length} | Bills: ${orders.length} | Due: ₹${dueTotal} | 7d+ Overdue Parties: ${overdueCount}${userIssue ? ` | Issue: ${userIssue}` : ''}`;
 }
 function copyAiPrompt() { copyText(getAiPromptText()); }
 
@@ -1793,6 +1881,7 @@ function renderAll() {
   await hydrateFromIdbIfEmpty();
   supInput.value = supplier;
   propInput.value = proprietor;
+  supAddrInput.value = supplierAddress;
   supPhoneInput.value = supplierPhone;
   startRealtimeSocket();
   await forceSyncAndRefresh();
